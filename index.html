@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حاسبة السمبلكس المزدوج — Dual Simplex Solver</title>
+<title>حل مسألة معالجة مياه الصرف — السمبلكس المزدوج (Dual Simplex)</title>
 <style>
 :root{ --ink:#12211d; --green:#0b3d34; --line:#cfd9d6; --bg:#f4f7f6; }
 *{box-sizing:border-box}
@@ -37,6 +37,8 @@ main{max-width:840px;margin:0 auto;padding:12px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 button.primary{background:var(--green);color:#fff;border:none;border-radius:10px;padding:13px 18px;
                font-size:16px;font-weight:700;flex:1 1 150px;font-family:inherit;cursor:pointer}
+button.ghost.head{background:#eef7f1;border-width:2px;font-weight:700}
+.cur{font-size:12.5px;color:#0b3d34;background:#eef7f1;border:1px solid #bcdcc8;border-radius:8px;padding:6px 9px;margin:10px 0 0}
 button.ghost{background:#fff;color:var(--green);border:1px solid var(--green);border-radius:10px;
              padding:10px 12px;font-size:13px;flex:1 1 140px;font-family:inherit;cursor:pointer}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0}
@@ -63,8 +65,8 @@ footer{text-align:center;font-size:11.5px;color:#777;padding:8px 12px 26px}
 </head>
 <body>
 <header>
-  <h1>حاسبة السمبلكس المزدوج — Dual Simplex</h1>
-  <p>اكتب المسألة بنفسك، والبرنامج يعرض كل الجداول والخطوات والحل — بكسور مضبوطة (exact fractions).</p>
+  <h1>مسألة معالجة مياه الصرف الصناعي — السمبلكس المزدوج</h1>
+  <p>الصفحة تفتح على مسألة معالجة المياه (65 و64 و37 كجم، والثلاث طرق، والتكلفة 6 و7 و9) وحلها ظاهر، وكل الجداول والخطوات بكسور مضبوطة (exact fractions). غيّر أي رقم وأعد الحل.</p>
 </header>
 
 <main>
@@ -79,6 +81,8 @@ footer{text-align:center;font-size:11.5px;color:#777;padding:8px 12px 26px}
       </label>
     </div>
 
+    <div class="cur" id="curProblem"></div>
+
     <div class="sense" id="senseBox">
       <button type="button" data-sense="min" class="on">تصغير (Minimize) مع <span class='sym'>≥</span></button>
       <button type="button" data-sense="max">تكبير (Maximize) مع <span class='sym'>≤</span></button>
@@ -90,9 +94,11 @@ footer{text-align:center;font-size:11.5px;color:#777;padding:8px 12px 26px}
     <div id="consWrap"></div>
 
     <div class="actions">
+      <button type="button" class="ghost head" id="p-waste">مسألة معالجة المياه (wastewater)</button>
+      <button type="button" class="ghost" id="p-delivery">مسألة التوزيع (delivery)</button>
+    </div>
+    <div class="actions">
       <button type="button" class="primary" id="solve">حل (Solve)</button>
-      <button type="button" class="ghost" id="p-delivery">مثال التوزيع (delivery)</button>
-      <button type="button" class="ghost" id="p-waste">مثال معالجة المياه (wastewater)</button>
     </div>
     <div class="hint">الأرقام تقبل 3 أو −2 أو 1/2 أو 0.5. تغيير النمط يضبط علاقة القيود على النمط المختار، وتقدر تغيّر علاقة قيد واحد لوحده.</div>
   </div>
@@ -329,7 +335,8 @@ var PRESETS = {
               rel: [">=", ">=", ">="], b: ["65", "64", "37"] }
 };
 
-var state = JSON.parse(JSON.stringify(PRESETS.delivery));
+var state = JSON.parse(JSON.stringify(PRESETS.waste));
+var currentLabel = "مسألة معالجة مياه الصرف (wastewater)";
 
 /* ---------------- the input grid ---------------- */
 function coefBox(value, label, oninput) {
@@ -338,7 +345,7 @@ function coefBox(value, label, oninput) {
   inp.type = "text";
   inp.setAttribute("inputmode", "decimal");
   inp.value = value;
-  inp.oninput = function () { oninput(inp.value); };
+  inp.oninput = function () { oninput(inp.value); currentLabel = "أرقامك أنت (your own numbers)"; showCurrent(); };
   w.appendChild(inp);
   w.appendChild(elm("span", null, label));
   return w;
@@ -384,7 +391,7 @@ function drawInputs() {
         sel.appendChild(o);
       });
       sel.value = state.rel[ii];
-      sel.onchange = function () { state.rel[ii] = sel.value; };
+      sel.onchange = function () { state.rel[ii] = sel.value; currentLabel = "أرقامك أنت (your own numbers)"; showCurrent(); };
       selBox.appendChild(sel);
       selBox.appendChild(elm("span", null, "rel"));
       tail.appendChild(selBox);
@@ -613,8 +620,14 @@ function errorCard(r) {
   return card;
 }
 
+function showCurrent() {
+  var box = q("#curProblem");
+  if (box) box.textContent = "المسألة الحالية (current problem): " + currentLabel;
+}
+
 /* ---------------- run ---------------- */
 function solve() {
+  showCurrent();
   var out = q("#out");
   out.innerHTML = "";
   var prob = {
@@ -651,13 +664,15 @@ for (var b = 0; b < sbtn.length; b++) {
   };
 }
 
-q("#p-delivery").onclick = function () {
-  state = JSON.parse(JSON.stringify(PRESETS.delivery));
+q("#p-waste").onclick = function () {
+  state = JSON.parse(JSON.stringify(PRESETS.waste));
+  currentLabel = "مسألة معالجة مياه الصرف (wastewater)";
   drawInputs();
   solve();
 };
-q("#p-waste").onclick = function () {
-  state = JSON.parse(JSON.stringify(PRESETS.waste));
+q("#p-delivery").onclick = function () {
+  state = JSON.parse(JSON.stringify(PRESETS.delivery));
+  currentLabel = "مسألة التوزيع (delivery)";
   drawInputs();
   solve();
 };
