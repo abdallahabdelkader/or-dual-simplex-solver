@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حاسبة السمبلكس المزدوج — Dual Simplex Solver</title>
+<style>
+:root{ --ink:#12211d; --green:#0b3d34; --line:#cfd9d6; --bg:#f4f7f6; }
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+     background:var(--bg);color:var(--ink);direction:rtl;line-height:1.6;font-size:15px}
+header{background:var(--green);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:19px;line-height:1.4}
+header p{margin:5px 0 0;font-size:12.5px;opacity:.92}
+main{max-width:840px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 12px}
+.sh{font-weight:700;color:var(--green);font-size:15px;margin:0 0 8px}
+.grid2{display:flex;gap:10px;flex-wrap:wrap}
+.grid2 label{flex:1 1 130px;font-size:13px;color:#333}
+.grid2 input{width:100%;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;text-align:center}
+.sense{display:flex;gap:8px;margin:10px 0 0}
+.sense button{flex:1;padding:9px 6px;border:1px solid var(--line);background:#fff;border-radius:8px;
+              font-size:13px;color:#333;font-family:inherit;cursor:pointer}
+.sense button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.sub{font-size:13px;color:#555;margin:12px 0 6px;font-weight:700}
+.hint{font-size:11.5px;color:#777;margin:6px 0 0}
+.coefs,#objRow,.tail{direction:ltr}
+.coefs,#objRow{display:flex;flex-wrap:wrap;gap:6px}
+.coef{display:flex;flex-direction:column;align-items:center;width:64px}
+.coef input{width:100%;font-size:16px;padding:7px 3px;text-align:center;border:1px solid var(--line);border-radius:8px}
+.coef span{font-size:11px;color:#666;margin-top:2px;direction:ltr}
+.con{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px}
+.con .h{font-size:13px;font-weight:700;color:#333;margin-bottom:6px}
+.tail{display:flex;gap:8px;align-items:flex-end;margin-top:8px;direction:ltr}
+.tail select{font-size:16px;padding:7px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button.primary{background:var(--green);color:#fff;border:none;border-radius:10px;padding:13px 18px;
+               font-size:16px;font-weight:700;flex:1 1 150px;font-family:inherit;cursor:pointer}
+button.ghost{background:#fff;color:var(--green);border:1px solid var(--green);border-radius:10px;
+             padding:10px 12px;font-size:13px;flex:1 1 140px;font-family:inherit;cursor:pointer}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0}
+table.tab{border-collapse:collapse;width:100%;min-width:340px;font-size:13px;direction:ltr}
+table.tab th,table.tab td{border:1px solid #b8c6c2;padding:5px 4px;text-align:center;white-space:nowrap}
+table.tab th{background:#e3ece9;font-weight:700}
+table.tab td.b{font-weight:700;background:#f4f7f6}
+table.tab td.pv{background:#ffe680;font-weight:700}
+table.tab td.neg{color:#a11}
+.note{font-size:13px;color:#333;background:#f7f9f8;border:1px solid #dbe4e1;border-radius:8px;padding:8px 10px;margin:0 0 8px}
+.note div{margin:2px 0}
+.note.ok{background:#eef7f1;border-color:#bcdcc8}
+.oph{font-size:12px;font-weight:700;color:var(--green);margin:8px 0 4px}
+.ops{font-size:12.5px;background:#fbfcfc;border:1px solid #e2e9e7;border-radius:8px;padding:6px 8px}
+.op{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55}
+.big{font-size:16px;margin:12px 0 4px}
+.eq{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;margin:3px 0}
+.err{background:#fff5f5;border-color:#e6b8b8;color:#8a1f1f}
+.err .sh{color:#8a1f1f}
+.sym{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.v{direction:ltr;unicode-bidi:isolate}
+footer{text-align:center;font-size:11.5px;color:#777;padding:8px 12px 26px}
+</style>
+</head>
+<body>
+<header>
+  <h1>حاسبة السمبلكس المزدوج — Dual Simplex</h1>
+  <p>اكتب المسألة بنفسك، والبرنامج يعرض كل الجداول والخطوات والحل — بكسور مضبوطة (exact fractions).</p>
+</header>
+
+<main>
+  <div class="card">
+    <div class="sh">البيانات (inputs)</div>
+    <div class="grid2">
+      <label>عدد المتغيرات (variables)
+        <input id="nv" type="number" min="1" max="6" step="1" value="3">
+      </label>
+      <label>عدد القيود (constraints)
+        <input id="nc" type="number" min="1" max="6" step="1" value="3">
+      </label>
+    </div>
+
+    <div class="sense" id="senseBox">
+      <button type="button" data-sense="min" class="on">تصغير (Minimize) مع <span class='sym'>≥</span></button>
+      <button type="button" data-sense="max">تكبير (Maximize) مع <span class='sym'>≤</span></button>
+    </div>
+
+    <div class="sub">معاملات دالة الهدف (objective coefficients)</div>
+    <div id="objRow"></div>
+
+    <div id="consWrap"></div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="solve">حل (Solve)</button>
+      <button type="button" class="ghost" id="p-delivery">مثال التوزيع (delivery)</button>
+      <button type="button" class="ghost" id="p-waste">مثال معالجة المياه (wastewater)</button>
+    </div>
+    <div class="hint">الأرقام تقبل 3 أو −2 أو 1/2 أو 0.5. تغيير النمط يضبط علاقة القيود على النمط المختار، وتقدر تغيّر علاقة قيد واحد لوحده.</div>
+  </div>
+
+  <div id="out"></div>
+</main>
+
+<footer>السمبلكس المزدوج — حل بكسور مضبوطة</footer>
+
+<script>
+// ==CORE-START==
+/* exact fractions over BigInt */
+function gcd(a, b) { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { const t = a % b; a = b; b = t; } return a; }
+class Fr {
+  constructor(n, d = 1n) {
+    n = BigInt(n); d = BigInt(d);
+    if (d < 0n) { n = -n; d = -d; }
+    const g = gcd(n, d) || 1n;
+    this.n = n / g; this.d = d / g;
+  }
+  add(o) { return new Fr(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o) { return new Fr(this.n * o.d - o.n * this.d, this.d * o.d); }
+  mul(o) { return new Fr(this.n * o.n, this.d * o.d); }
+  div(o) { return new Fr(this.n * o.d, this.d * o.n); }
+  neg() { return new Fr(-this.n, this.d); }
+  lt(o) { return this.n * o.d < o.n * this.d; }
+  isNeg() { return this.n < 0n; }
+  isZero() { return this.n === 0n; }
+  abs() { return new Fr(this.n < 0n ? -this.n : this.n, this.d); }
+  str() { return this.d === 1n ? String(this.n) : this.n + "/" + this.d; }
+  val() { return Number(this.n) / Number(this.d); }
+}
+const F = (v) => new Fr(v);
+
+/* accepts "3", "-1/2", "0.25", "−4" ; returns null when it is not a number */
+function parseNum(s) {
+  s = String(s == null ? "" : s).trim().replace(/\u2212/g, "-").replace(/\u066B/g, ".").replace(/,/g, ".");
+  if (s === "") return null;
+  let m = /^([+-]?\d+)\s*\/\s*([+-]?\d+)$/.exec(s);
+  if (m) { const d = BigInt(m[2]); if (d === 0n) return null; return new Fr(BigInt(m[1]), d); }
+  m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(s);
+  if (!m) return null;
+  const ip = m[2] || "", fp = m[3] || "";
+  if (ip === "" && fp === "") return null;
+  const sign = m[1] === "-" ? -1n : 1n;
+  const den = 10n ** BigInt(fp.length);
+  return new Fr(sign * BigInt((ip + fp) || "0"), den);
+}
+
+/* min c.x  s.t.  rows of A x (rel) b ,  x >= 0  -- solved by the dual simplex */
+function solveMin(c, A, rel, b) {
+  const n = c.length, m = A.length;
+  const cols = [];
+  for (let j = 0; j < n; j++) cols.push("x" + (j + 1));
+  for (let i = 0; i < m; i++) cols.push("s" + (i + 1));
+
+  const rows = [], norm = [];
+  for (let i = 0; i < m; i++) {
+    let a = A[i].slice(), bi = b[i], r = rel[i], sign = F(1);
+    if (bi.isNeg()) { a = a.map(v => v.neg()); bi = bi.neg(); r = (r === ">=" ? "<=" : ">="); sign = F(-1); }
+    let co, rhs;
+    if (r === ">=") { co = a.map(v => v.neg()); rhs = bi.neg(); }
+    else { co = a; rhs = bi; }
+    const row = co.slice();
+    for (let k = 0; k < m; k++) row.push(F(k === i ? 1 : 0));
+    row.push(rhs);
+    rows.push(row); norm.push(sign);
+  }
+  const obj = c.slice();
+  for (let k = 0; k < m; k++) obj.push(F(0));
+  obj.push(F(0));
+  rows.push(obj);
+
+  const basis = [];
+  for (let i = 0; i < m; i++) basis.push("s" + (i + 1));
+
+  const snap = () => ({ rows: rows.map(r => r.slice()), basis: basis.slice() });
+  const steps = [snap()];
+  let status = "optimal", guard = 0, msg = "";
+
+  while (true) {
+    if (++guard > 500) { status = "stopped"; msg = "stopped after 500 tableaus"; break; }
+    let out = -1;
+    for (let i = 0; i < m; i++) {
+      const v = rows[i][rows[i].length - 1];
+      if (v.isNeg() && (out < 0 || v.lt(rows[out][rows[out].length - 1]))) out = i;
+    }
+    if (out < 0) break;
+
+    let enter = -1, best = null;
+    const cands = [];
+    for (let j = 0; j < n + m; j++) {
+      if (rows[out][j].isNeg()) {
+        const ratio = rows[m][j].div(rows[out][j]).abs();
+        cands.push({ name: cols[j], ratio: ratio });
+        if (best === null || ratio.lt(best)) { best = ratio; enter = j; }
+      }
+    }
+    if (enter < 0) { status = "infeasible"; break; }
+
+    const st = steps[steps.length - 1];
+    st.out = out; st.enter = enter; st.ratios = cands;
+    st.pivot = rows[out][enter];
+    st.leaving = basis[out];
+    st.entering = cols[enter];
+
+    const p = rows[out][enter];
+    const pivotRow = rows[out].map(v => v.div(p));
+    const ops = [{ to: cols[enter], from: basis[out], div: p, factor: null, enter: cols[enter] }];
+    for (let i = 0; i <= m; i++) {
+      if (i === out) continue;
+      const f = rows[i][enter];
+      if (!f.isZero()) ops.push({ to: (i < m ? basis[i] : "Z'"), from: null, div: null, factor: f, enter: cols[enter] });
+      rows[i] = rows[i].map((v, j) => v.sub(f.mul(pivotRow[j])));
+    }
+    rows[out] = pivotRow;
+    basis[out] = cols[enter];
+    st.ops = ops;
+    steps.push(snap());
+  }
+
+  const last = steps[steps.length - 1];
+  const x = [];
+  for (let j = 0; j < n; j++) x.push(F(0));
+  for (let i = 0; i < m; i++) {
+    const k = cols.indexOf(last.basis[i]);
+    if (k >= 0 && k < n) x[k] = last.rows[i][last.rows[i].length - 1];
+  }
+  const Zv = last.rows[m][last.rows[m].length - 1].neg();
+  const duals = [];
+  for (let i = 0; i < m; i++) duals.push(last.rows[m][n + i].mul(norm[i]));
+  return { status: status, message: msg, steps: steps, x: x, Z: Zv, duals: duals, cols: cols, n: n, m: m };
+}
+
+/* one entry point for the page and for the tests */
+function solveProblem(prob) {
+  const sense = prob.sense === "max" ? "max" : "min";
+  const c = prob.c, A = prob.A, rel = prob.rel, b = prob.b;
+  const n = c.length, m = A.length;
+  const bad = [];
+  for (let j = 0; j < n; j++) if (!c[j]) bad.push("c" + (j + 1));
+  for (let i = 0; i < m; i++) {
+    if (!b[i]) bad.push("b" + (i + 1));
+    for (let j = 0; j < n; j++) if (!A[i][j]) bad.push("a" + (i + 1) + (j + 1));
+  }
+  if (bad.length) return { ok: false, reason: "numbers", detail: bad.slice(0, 6).join(", ") };
+
+  let res, x, Zv, duals, dualInfo = null;
+  if (sense === "min") {
+    for (let j = 0; j < n; j++) if (c[j].isNeg()) return { ok: false, reason: "negcost", index: j };
+    res = solveMin(c, A, rel, b);
+    if (res.status !== "optimal") return { ok: false, reason: res.status, res: res, sense: sense };
+    x = res.x; Zv = res.Z; duals = res.duals;
+  } else {
+    /* max c.x with <= rows : negate every >= row, then solve the dual (min, >=) */
+    const rowSign = [];
+    const A2 = [], b2 = [];
+    for (let i = 0; i < m; i++) {
+      const neg = rel[i] === ">=";
+      rowSign.push(neg ? F(-1) : F(1));
+      A2.push(A[i].map(v => neg ? v.neg() : v));
+      b2.push(neg ? b[i].neg() : b[i]);
+    }
+    for (let i = 0; i < m; i++) if (b2[i].isNeg()) return { ok: false, reason: "negdualcost", index: i };
+    const dc = b2.slice();                                  /* dual objective coefficients */
+    const dA = [], db = c.slice(), drel = [];
+    for (let j = 0; j < n; j++) {
+      const row = [];
+      for (let i = 0; i < m; i++) row.push(A2[i][j]);
+      dA.push(row); drel.push(">=");
+    }
+    res = solveMin(dc, dA, drel, db);
+    if (res.status === "infeasible") return { ok: false, reason: "unbounded", res: res, sense: sense };
+    if (res.status !== "optimal") return { ok: false, reason: res.status, res: res, sense: sense };
+    dualInfo = { c: dc, A: dA, rel: drel, b: db };
+    duals = res.x.map((v, i) => v.mul(rowSign[i]));   /* dual values of the original rows */
+    x = res.duals.slice(0, n);                          /* primal values = dual values of the dual */
+    Zv = res.Z;
+  }
+
+  let W = F(0);
+  for (let i = 0; i < m; i++) W = W.add(duals[i].mul(b[i]));
+  const checks = [];
+  for (let i = 0; i < m; i++) {
+    let lhs = F(0);
+    for (let j = 0; j < n; j++) lhs = lhs.add(A[i][j].mul(x[j]));
+    let ok;
+    if (rel[i] === ">=") ok = !lhs.lt(b[i]); else ok = !b[i].lt(lhs);
+    checks.push({ lhs: lhs, rhs: b[i], rel: rel[i], ok: ok });
+  }
+  return {
+    ok: true, sense: sense, res: res, x: x, Z: Zv, duals: duals, W: W,
+    equal: W.val() === Zv.val() && W.str() === Zv.str(), checks: checks, dualInfo: dualInfo,
+    n: n, m: m
+  };
+}
+
+function opsText(ops) {
+  const out = [];
+  for (const o of ops) {
+    if (o.div) out.push("R(" + o.to + ") \u2190 R(" + o.from + ") \u00F7 (" + o.div.str() + ")");
+    else {
+      const sign = o.factor.isNeg() ? "+" : "\u2212";
+      const mag = o.factor.abs();
+      const head = (mag.str() === "1") ? "" : (mag.d === 1n ? mag.str() + "\u00B7" : "(" + mag.str() + ")\u00B7");
+      out.push("R(" + o.to + ") \u2190 R(" + o.to + ") " + sign + " " + head + "R(" + o.enter + ")");
+    }
+  }
+  return out;
+}
+// ==CORE-END==
+if (typeof module !== "undefined") module.exports = { Fr, F, parseNum, solveMin, solveProblem, opsText };
+
+</script>
+<script>
+/* ---------------- helpers ---------------- */
+var MINUS = "\u2212";
+function disp(s) { return String(s).replace(/-/g, MINUS); }
+function elm(tag, cls, html) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function q(sel) { return document.querySelector(sel); }
+
+/* ---------------- the two problems he already has ---------------- */
+var PRESETS = {
+  delivery: { sense: "min", n: 3, m: 3, c: ["14", "22", "32"],
+              A: [["2", "3", "5"], ["3", "4", "5"], ["4", "7", "9"]],
+              rel: [">=", ">=", ">="], b: ["81", "102", "165"] },
+  waste:    { sense: "min", n: 3, m: 3, c: ["6", "7", "9"],
+              A: [["5", "6", "5"], ["6", "5", "5"], ["1", "3", "6"]],
+              rel: [">=", ">=", ">="], b: ["65", "64", "37"] }
+};
+
+var state = JSON.parse(JSON.stringify(PRESETS.delivery));
+
+/* ---------------- the input grid ---------------- */
+function coefBox(value, label, oninput) {
+  var w = elm("label", "coef");
+  var inp = elm("input");
+  inp.type = "text";
+  inp.setAttribute("inputmode", "decimal");
+  inp.value = value;
+  inp.oninput = function () { oninput(inp.value); };
+  w.appendChild(inp);
+  w.appendChild(elm("span", null, label));
+  return w;
+}
+
+function drawInputs() {
+  q("#nv").value = state.n;
+  q("#nc").value = state.m;
+  var sbtns = document.querySelectorAll("#senseBox button");
+  for (var k = 0; k < sbtns.length; k++) {
+    sbtns[k].className = (sbtns[k].getAttribute("data-sense") === state.sense) ? "on" : "";
+  }
+
+  var obj = q("#objRow");
+  obj.innerHTML = "";
+  for (var j = 0; j < state.n; j++) {
+    (function (jj) {
+      obj.appendChild(coefBox(state.c[jj], "c" + (jj + 1) + "\u00B7x" + (jj + 1), function (v) { state.c[jj] = v; }));
+    })(j);
+  }
+
+  var wrap = q("#consWrap");
+  wrap.innerHTML = "";
+  for (var i = 0; i < state.m; i++) {
+    (function (ii) {
+      var box = elm("div", "con");
+      box.appendChild(elm("div", "h", "القيد " + (ii + 1) + " (constraint " + (ii + 1) + ")"));
+      var coefs = elm("div", "coefs");
+      for (var jj = 0; jj < state.n; jj++) {
+        (function (j2) {
+          coefs.appendChild(coefBox(state.A[ii][j2], "x" + (j2 + 1), function (v) { state.A[ii][j2] = v; }));
+        })(jj);
+      }
+      box.appendChild(coefs);
+
+      var tail = elm("div", "tail");
+      var selBox = elm("label", "coef rel");
+      var sel = elm("select");
+      sel.setAttribute("dir", "ltr");
+      [">=", "<="].forEach(function (v) {
+        var o = elm("option", null, v === ">=" ? "\u2265" : "\u2264");
+        o.value = v;
+        sel.appendChild(o);
+      });
+      sel.value = state.rel[ii];
+      sel.onchange = function () { state.rel[ii] = sel.value; };
+      selBox.appendChild(sel);
+      selBox.appendChild(elm("span", null, "rel"));
+      tail.appendChild(selBox);
+      tail.appendChild(coefBox(state.b[ii], "b" + (ii + 1), function (v) { state.b[ii] = v; }));
+      box.appendChild(tail);
+      wrap.appendChild(box);
+    })(i);
+  }
+}
+
+function resize() {
+  var n = parseInt(q("#nv").value, 10);
+  var m = parseInt(q("#nc").value, 10);
+  if (!(n >= 1)) n = 1;
+  if (!(m >= 1)) m = 1;
+  n = Math.min(n, 6); m = Math.min(m, 6);
+  state.n = n; state.m = m;
+  while (state.c.length < n) state.c.push("0");
+  state.c.length = n;
+  while (state.A.length < m) {
+    var row = [];
+    for (var t = 0; t < n; t++) row.push("0");
+    state.A.push(row);
+  }
+  state.A.length = m;
+  for (var i = 0; i < m; i++) {
+    while (state.A[i].length < n) state.A[i].push("0");
+    state.A[i].length = n;
+  }
+  while (state.rel.length < m) state.rel.push(state.sense === "min" ? ">=" : "<=");
+  state.rel.length = m;
+  while (state.b.length < m) state.b.push("0");
+  state.b.length = m;
+  drawInputs();
+}
+
+/* ---------------- small pieces of the answer ---------------- */
+function lin(coeffs, v) {
+  var s = "";
+  for (var i = 0; i < coeffs.length; i++) {
+    var co = coeffs[i];
+    var neg = co.isNeg();
+    var mag = co.abs();
+    var num = (mag.str() === "1") ? "" : disp(mag.str());
+    var term = num + v + (i + 1);
+    if (s === "") s = (neg ? MINUS : "") + term;
+    else s += (neg ? " " + MINUS + " " : " + ") + term;
+  }
+  return s;
+}
+
+function opsOne(o) { return disp(opsText([o])[0]); }
+
+function tableauTable(r, step) {
+  var cols = r.res.cols;
+  var t = elm("table", "tab");
+  var thead = elm("thead");
+  var hr = elm("tr");
+  hr.appendChild(elm("th", null, "Basis"));
+  for (var j = 0; j < cols.length; j++) hr.appendChild(elm("th", null, cols[j]));
+  hr.appendChild(elm("th", null, "RHS"));
+  thead.appendChild(hr);
+  t.appendChild(thead);
+
+  var tb = elm("tbody");
+  for (var i = 0; i <= r.res.m; i++) {
+    var tr = elm("tr");
+    tr.appendChild(elm("td", "b", i < r.res.m ? step.basis[i] : "Z'"));
+    var row = step.rows[i];
+    for (var jj = 0; jj < row.length; jj++) {
+      var cls = "";
+      if (step.out != null && i === step.out && jj === step.enter) cls = "pv";
+      else if (jj === row.length - 1 && row[jj].isNeg()) cls = "neg";
+      tr.appendChild(elm("td", cls, disp(row[jj].str())));
+    }
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb);
+  return t;
+}
+
+function stepCard(r, step, k) {
+  var card = elm("div", "card");
+  card.appendChild(elm("div", "sh", "الجدول (tableau) " + (k + 1) + " من " + r.res.steps.length));
+
+  if (step.out == null) {
+    var final = (k === r.res.steps.length - 1);
+    card.appendChild(elm("div", "note ok", final
+      ? "الجدول النهائي (final tableau): كل الأطراف اليمنى غير سالبة (all RHS \u2265 0)، فالحل اللي في العمود الأخير هو الأمثل."
+      : "توقفنا عند الجدول ده."));
+  } else {
+    var rhs = step.rows[step.out][step.rows[step.out].length - 1];
+    var note = elm("div", "note");
+    note.appendChild(elm("div", null, "<b>صف الخروج (leaving row):</b> <span class=\"v\">" + step.leaving + " \u2014 RHS = " + disp(rhs.str()) + "</span>"));
+    var rs = [];
+    for (var i = 0; i < step.ratios.length; i++) rs.push(step.ratios[i].name + ": " + disp(step.ratios[i].ratio.str()));
+    note.appendChild(elm("div", null, "<b>النسب (ratios):</b> " + rs.join("، ")));
+    note.appendChild(elm("div", null, "<b>عمود الدخول (entering column):</b> <span class=\"v\">" + step.entering + "</span>" +
+      " \u2014 <b>عنصر الارتكاز (pivot):</b> <span class=\"v\">" + disp(step.pivot.str()) + "</span>"));
+    card.appendChild(note);
+  }
+
+  var sc = elm("div", "scroll");
+  sc.appendChild(tableauTable(r, step));
+  card.appendChild(sc);
+
+  if (step.ops) {
+    card.appendChild(elm("div", "oph", "عمليات الصفوف (row operations):"));
+    var box = elm("div", "ops");
+    for (var o = 0; o < step.ops.length; o++) box.appendChild(elm("div", "op", opsOne(step.ops[o])));
+    card.appendChild(box);
+  }
+  return card;
+}
+
+function answerCard(r) {
+  var card = elm("div", "card");
+  card.appendChild(elm("div", "sh", "الحل الأمثل (optimal solution)"));
+
+  card.appendChild(elm("div", "sub", "قيم المتغيرات (variable values)"));
+  var t = elm("table", "tab");
+  var th = elm("thead"); var hr = elm("tr");
+  hr.appendChild(elm("th", null, "Variable"));
+  hr.appendChild(elm("th", null, "Value"));
+  th.appendChild(hr); t.appendChild(th);
+  var tb = elm("tbody");
+  for (var j = 0; j < r.n; j++) {
+    var tr = elm("tr");
+    tr.appendChild(elm("td", "b", "x" + (j + 1)));
+    tr.appendChild(elm("td", null, disp(r.x[j].str())));
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb);
+  var sc1 = elm("div", "scroll"); sc1.appendChild(t); card.appendChild(sc1);
+
+  card.appendChild(elm("div", "big", "قيمة الهدف (objective value): <b>Z = " + disp(r.Z.str()) + "</b>"));
+
+  card.appendChild(elm("div", "sub", "القيم المزدوجة (dual values)"));
+  var t2 = elm("table", "tab");
+  var th2 = elm("thead"); var hr2 = elm("tr");
+  hr2.appendChild(elm("th", null, "Constraint"));
+  hr2.appendChild(elm("th", null, "y"));
+  th2.appendChild(hr2); t2.appendChild(th2);
+  var tb2 = elm("tbody");
+  for (var i = 0; i < r.m; i++) {
+    var tr2 = elm("tr");
+    tr2.appendChild(elm("td", "b", "constraint " + (i + 1)));
+    tr2.appendChild(elm("td", null, disp(r.duals[i].str())));
+    tb2.appendChild(tr2);
+  }
+  t2.appendChild(tb2);
+  var sc2 = elm("div", "scroll"); sc2.appendChild(t2); card.appendChild(sc2);
+
+  var terms = [];
+  for (var k = 0; k < r.m; k++) terms.push(disp(r.checks[k].rhs.str()) + "\u00D7(" + disp(r.duals[k].str()) + ")");
+  card.appendChild(elm("div", "note",
+    "<b>التحقق (check):</b> W = " + terms.join(" + ") + " = <b>" + disp(r.W.str()) + "</b>، و Z = <b>" +
+    disp(r.Z.str()) + "</b> \u2014 " + (r.equal ? "<b>W = Z \u2713</b>" : "<b>W \u2260 Z \u2717</b>")));
+
+  card.appendChild(elm("div", "sub", "التحقق من القيود (constraint check)"));
+  var t3 = elm("table", "tab");
+  var th3 = elm("thead"); var hr3 = elm("tr");
+  ["Constraint", "LHS", "Rel", "RHS", "OK"].forEach(function (h) { hr3.appendChild(elm("th", null, h)); });
+  th3.appendChild(hr3); t3.appendChild(th3);
+  var tb3 = elm("tbody");
+  for (var c = 0; c < r.m; c++) {
+    var tr3 = elm("tr");
+    tr3.appendChild(elm("td", "b", "constraint " + (c + 1)));
+    tr3.appendChild(elm("td", null, disp(r.checks[c].lhs.str())));
+    tr3.appendChild(elm("td", null, r.checks[c].rel === ">=" ? "\u2265" : "\u2264"));
+    tr3.appendChild(elm("td", null, disp(r.checks[c].rhs.str())));
+    tr3.appendChild(elm("td", null, r.checks[c].ok ? "\u2713" : "\u2717"));
+    tb3.appendChild(tr3);
+  }
+  t3.appendChild(tb3);
+  var sc3 = elm("div", "scroll"); sc3.appendChild(t3); card.appendChild(sc3);
+  return card;
+}
+
+function summaryCard(r) {
+  var card = elm("div", "card");
+  if (r.sense === "min") {
+    card.appendChild(elm("div", "note ok", "<b>المسألة:</b> تصغير مع قيود <span class='sym'>\u2265</span> \u2014 الجدول الابتدائي جاهز للسمبلكس المزدوج، لأن معاملات صف الهدف غير سالبة."));
+    return card;
+  }
+  card.appendChild(elm("div", "note", "<b>المسألة:</b> تكبير مع قيود <span class='sym'>\u2264</span>. الجداول اللي تحت هي للمسألة المزدوجة (dual problem)، وهي تصغير مع قيود <span class='sym'>\u2265</span>؛ ومن آخر جدول نقرأ حل المسألة الأصلية."));
+  var info = r.dualInfo;
+  card.appendChild(elm("div", "sub", "المسألة المزدوجة (dual problem)"));
+  card.appendChild(elm("div", "eq", "Minimize W = " + lin(info.c, "y")));
+  for (var j = 0; j < info.A.length; j++) {
+    card.appendChild(elm("div", "eq", lin(info.A[j], "y") + " \u2265 " + disp(info.b[j].str())));
+  }
+  card.appendChild(elm("div", "eq", "y \u2265 0"));
+  return card;
+}
+
+function errorCard(r) {
+  var card = elm("div", "card err");
+  card.appendChild(elm("div", "sh", "مفيش حل (no solution)"));
+  var msg;
+  if (r.reason === "numbers") {
+    msg = "في خانة فيها رقم غير مفهوم: " + r.detail + ". اكتب أرقامًا مثل 3 أو \u22122 أو 1/2 أو 0.5.";
+  } else if (r.reason === "infeasible") {
+    msg = "المسألة <b>غير قابلة للحل (infeasible)</b>: مفيش قيم للمتغيرات تحقق كل القيود مع بعض. الجداول اللي وقفنا عندها تحت.";
+  } else if (r.reason === "unbounded") {
+    msg = "المسألة <b>غير محدودة (unbounded)</b>: قيمة الهدف تقدر تزيد من غير حد، فمفيش حل أمثل.";
+  } else if (r.reason === "negcost") {
+    msg = "معامل الهدف رقم " + (r.index + 1) + " سالب. السمبلكس المزدوج بيبدأ من صف هدف كل معاملاته غير سالبة، فالصيغة دي مش صالحة للبداية. عدّل المعاملات.";
+  } else if (r.reason === "negdualcost") {
+    msg = "الطرف الأيمن للقيد رقم " + (r.index + 1) + " سالب بعد تحويل القيد، فالمسألة المزدوجة مش صالحة لبداية السمبلكس المزدوج. عدّل الأرقام.";
+  } else {
+    msg = "الحل وقف: " + (r.reason || "") + ". عدّل البيانات وجرب تاني.";
+  }
+  card.appendChild(elm("div", "note", msg));
+  return card;
+}
+
+/* ---------------- run ---------------- */
+function solve() {
+  var out = q("#out");
+  out.innerHTML = "";
+  var prob = {
+    sense: state.sense,
+    c: state.c.map(parseNum),
+    A: state.A.map(function (row) { return row.map(parseNum); }),
+    rel: state.rel.slice(),
+    b: state.b.map(parseNum)
+  };
+  var r = solveProblem(prob);
+  if (!r.ok) {
+    out.appendChild(errorCard(r));
+    if (r.res) r.res.steps.forEach(function (s, k) { out.appendChild(stepCard(r, s, k)); });
+    return;
+  }
+  out.appendChild(summaryCard(r));
+  r.res.steps.forEach(function (s, k) { out.appendChild(stepCard(r, s, k)); });
+  out.appendChild(answerCard(r));
+}
+
+/* ---------------- wiring ---------------- */
+q("#nv").onchange = resize;
+q("#nc").onchange = resize;
+q("#solve").onclick = solve;
+
+var sbtn = document.querySelectorAll("#senseBox button");
+for (var b = 0; b < sbtn.length; b++) {
+  sbtn[b].onclick = function () {
+    state.sense = this.getAttribute("data-sense");
+    var dflt = state.sense === "min" ? ">=" : "<=";
+    for (var i = 0; i < state.rel.length; i++) state.rel[i] = dflt;
+    drawInputs();
+    solve();
+  };
+}
+
+q("#p-delivery").onclick = function () {
+  state = JSON.parse(JSON.stringify(PRESETS.delivery));
+  drawInputs();
+  solve();
+};
+q("#p-waste").onclick = function () {
+  state = JSON.parse(JSON.stringify(PRESETS.waste));
+  drawInputs();
+  solve();
+};
+
+drawInputs();
+solve();
+
+</script>
+</body>
+</html>
