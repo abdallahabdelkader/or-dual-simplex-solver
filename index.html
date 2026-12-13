@@ -171,7 +171,7 @@ function solveMin(c, A, rel, b) {
 
   const snap = () => ({ rows: rows.map(r => r.slice()), basis: basis.slice() });
   const steps = [snap()];
-  let status = "optimal", guard = 0, msg = "";
+  let status = "optimal", guard = 0, msg = "", failRow = -1;
 
   while (true) {
     if (++guard > 500) { status = "stopped"; msg = "stopped after 500 tableaus"; break; }
@@ -191,7 +191,7 @@ function solveMin(c, A, rel, b) {
         if (best === null || ratio.lt(best)) { best = ratio; enter = j; }
       }
     }
-    if (enter < 0) { status = "infeasible"; break; }
+    if (enter < 0) { status = "infeasible"; failRow = out; break; }
 
     const st = steps[steps.length - 1];
     st.out = out; st.enter = enter; st.ratios = cands;
@@ -224,7 +224,7 @@ function solveMin(c, A, rel, b) {
   const Zv = last.rows[m][last.rows[m].length - 1].neg();
   const duals = [];
   for (let i = 0; i < m; i++) duals.push(last.rows[m][n + i].mul(norm[i]));
-  return { status: status, message: msg, steps: steps, x: x, Z: Zv, duals: duals, cols: cols, n: n, m: m };
+  return { status: status, message: msg, steps: steps, x: x, Z: Zv, duals: duals, cols: cols, n: n, m: m, failRow: failRow };
 }
 
 /* one entry point for the page and for the tests */
@@ -471,10 +471,21 @@ function stepCard(r, step, k) {
   card.appendChild(elm("div", "sh", "الجدول (tableau) " + (k + 1) + " من " + r.res.steps.length));
 
   if (step.out == null) {
-    var final = (k === r.res.steps.length - 1);
-    card.appendChild(elm("div", "note ok", final
-      ? "الجدول النهائي (final tableau): كل الأطراف اليمنى غير سالبة (all RHS \u2265 0)، فالحل اللي في العمود الأخير هو الأمثل."
-      : "توقفنا عند الجدول ده."));
+    var isLast = (k === r.res.steps.length - 1);
+    var status = r.res.status || "optimal";
+    if (isLast && status === "optimal") {
+      card.appendChild(elm("div", "note ok", "الجدول النهائي (final tableau): كل الأطراف اليمنى غير سالبة (all RHS <span class='sym'>\u2265</span> 0)، فالحل اللي في العمود الأخير هو الأمثل."));
+    } else if (isLast && status === "infeasible") {
+      var fr = r.res.failRow;
+      var fname = (fr >= 0 && fr < r.res.m) ? step.basis[fr] : "?";
+      var frhs = (fr >= 0 && fr < r.res.m) ? disp(step.rows[fr][step.rows[fr].length - 1].str()) : "?";
+      card.appendChild(elm("div", "note", "توقفنا هنا (stopped here): الطرف الأيمن في صف <b>" + fname +
+        "</b> يساوي <span class='v'>" + frhs + "</span> وليس في الصف أي معامل سالب، فالمسألة <b>غير قابلة للحل (infeasible)</b>."));
+    } else if (isLast) {
+      card.appendChild(elm("div", "note", "توقفنا عند الجدول ده (stopped here)."));
+    } else {
+      card.appendChild(elm("div", "note", "توقفنا عند الجدول ده."));
+    }
   } else {
     var rhs = step.rows[step.out][step.rows[step.out].length - 1];
     var note = elm("div", "note");
